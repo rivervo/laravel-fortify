@@ -13,6 +13,8 @@ use laravel_fortify::contracts::{
 };
 use laravel_fortify::{Fortify, FortifyServiceProvider, TwoFactorAuthenticatable, TwoFactorAuthenticationProvider};
 
+laravel::db::migrations!(pub(crate) fn test_migrations = "tests/database/migrations");
+
 #[model]
 #[derive(Authenticatable, MustVerifyEmail)]
 pub struct User {
@@ -173,7 +175,7 @@ pub fn configure_with(provider: FortifyServiceProvider<User>) -> ApplicationBuil
                     .middleware(laravel::auth::Authenticate);
             });
         })
-        .with_migrations(laravel::db::migrations!("tests/database/migrations"))
+        .with_migrations(test_migrations())
         .refresh_database()
 }
 

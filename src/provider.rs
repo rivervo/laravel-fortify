@@ -27,6 +27,8 @@ use crate::routes::{self, RouteSetup};
 use crate::state::{ResponseContext, ResponseKind, State, ViewKind, ViewSpec};
 use crate::two_factor::TwoFactorAuthenticatable;
 
+laravel::db::migrations!(fn migrations = "database/migrations");
+
 /// Registers Fortify's configuration, migration, and routes, and holds the application's
 /// customizations: PHP's `FortifyServiceProvider` and the `Fortify::*()` calls of the published
 /// `App\Providers\FortifyServiceProvider`.
@@ -490,7 +492,7 @@ where
         }
 
         if self.registers_migrations {
-            app.migrations().add(laravel::db::migrations!("database/migrations"));
+            app.migrations().add(migrations());
         }
 
         if !self.registers_routes {

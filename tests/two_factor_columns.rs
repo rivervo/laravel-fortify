@@ -11,6 +11,8 @@ use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
 use laravel_fortify::{Feature, FortifyConfig, FortifyServiceProvider, TwoFactorAuthenticatable, actions};
 
+laravel::db::migrations!(fn test_migrations = "tests/database/migrations");
+
 /// A user like the README's before 0.2.1: no `two_factor_*` fields.
 #[model(table = "users")]
 #[derive(Authenticatable)]
@@ -62,7 +64,7 @@ fn configure(features: Vec<Feature>) -> ApplicationBuilder {
                 route.get("/home", async || "home");
             });
         })
-        .with_migrations(laravel::db::migrations!("tests/database/migrations"))
+        .with_migrations(test_migrations())
         .refresh_database()
 }
 
