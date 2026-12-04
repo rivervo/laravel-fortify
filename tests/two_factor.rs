@@ -438,3 +438,38 @@ async fn round_trip() {
     })
     .await;
 }
+
+/// The provider's codes are RFC 6238's SHA-1 codes (the RFC's test vectors, cut to six digits),
+/// for Base32 secrets as Google Authenticator and `pragmarx/google2fa` read them.
+#[test]
+fn codes_follow_rfc_6238() {
+    use laravel_fortify::TwoFactorAuthenticationProvider as Provider;
+
+    // "12345678901234567890", the RFC's SHA-1 key.
+    let rfc = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
+    for (time, code) in [
+        (59, "287082"),
+        (1_111_111_109, "081804"),
+        (1_111_111_111, "050471"),
+        (1_234_567_890, "005924"),
+        (2_000_000_000, "279037"),
+        (20_000_000_000, "353130"),
+    ] {
+        assert_eq!(Provider::code_at(rfc, time / 30).as_deref(), Some(code), "at {time}");
+    }
+
+    // A 16-character secret, as Fortify generates them, shorter than RFC 4226's 128 bits.
+    assert_eq!(Provider::code_at("JBSWY3DPEHPK3PXP", 0).as_deref(), Some("282760"));
+    assert_eq!(
+        Provider::code_at("JBSWY3DPEHPK3PXP", 58_854_922).as_deref(),
+        Some("789478")
+    );
+    // Lowercase and padded secrets read the same.
+    assert_eq!(Provider::code_at("jbswy3dpehpk3pxp", 0).as_deref(), Some("282760"));
+    assert_eq!(
+        Provider::code_at("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ====", 1).as_deref(),
+        Some("287082")
+    );
+    // A secret outside the Base32 alphabet has no codes.
+    assert_eq!(Provider::code_at("JBSWY3DPEHPK3PX1", 0), None);
+}

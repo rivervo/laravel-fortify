@@ -4,6 +4,13 @@ All notable changes to this package are documented here. The format follows [Kee
 
 ## Unreleased
 
+## 0.3.0 — 2026-12-04
+
+### Changed
+
+- Requires laravel-rust 0.2 (`laravel::db::migrations!` is now declared at module level) and laravel-passkey 0.2. Applications on laravel-rust 0.1 keep using 0.2.x. Thanks @MElkmeshi, #7.
+- Dependencies: totp-rs 6 (#3), md-5 0.11 (#2), qrcode 0.15 (#1). Two-factor codes are unchanged: a new test checks the provider against RFC 6238's test vectors, and it passes on both totp-rs 5 and 6.
+
 ## 0.2.3 — 2026-12-03
 
 - Security: two requests sending the same valid code at the same moment could both be accepted, because the default two-factor provider read the last used step and wrote the new one as separate cache operations. Each code and step is now claimed with the cache's atomic `add` first, so only one request wins on a shared store such as Redis (thanks @MElkmeshi, #6).

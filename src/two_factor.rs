@@ -11,7 +11,7 @@ use laravel::model::Model;
 use md5::{Digest, Md5};
 use qrcode::{EcLevel, QrCode};
 use subtle::ConstantTimeEq;
-use totp_rs::{Algorithm, Secret, TOTP};
+use totp_rs::{Algorithm, Builder, Secret};
 
 use crate::config;
 use crate::contracts::{self, BoxFuture};
@@ -201,11 +201,19 @@ impl TwoFactorAuthenticationProvider {
 
     /// The code for `secret` at the 30-second step `counter`, or `None` for an invalid secret.
     pub fn code_at(secret: &str, counter: u64) -> Option<String> {
-        let bytes = Secret::Encoded(secret.trim_end_matches('=').to_ascii_uppercase())
-            .to_bytes()
-            .ok()?;
+        let secret = Secret::try_from_base32(secret.trim_end_matches('=').to_ascii_uppercase()).ok()?;
 
-        Some(TOTP::new_unchecked(Algorithm::SHA1, 6, 1, STEP, bytes).generate(counter * STEP))
+        // `build_noncompliant` accepts secrets under RFC 4226's 128 bits, such as Fortify's
+        // 16-character ones, as `new_unchecked` did in totp-rs 5.
+        let totp = Builder::new()
+            .with_algorithm(Algorithm::SHA1)
+            .with_digits(6)
+            .with_skew(1)
+            .with_step_duration(STEP)
+            .with_secret(secret)
+            .build_noncompliant();
+
+        Some(totp.generate(counter * STEP).to_string())
     }
 
     /// The current 30-second step: `Google2FA::getTimestamp()`.
