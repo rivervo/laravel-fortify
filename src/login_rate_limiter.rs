@@ -27,12 +27,12 @@ impl LoginRateLimiter {
     ///
     /// Fails when the cache fails.
     pub async fn attempts(request: &Request) -> laravel::Result<u32> {
-        let limit = Self::limit();
-
-        Ok(match rate_limit::check(&Self::throttle_key(request), limit).await? {
-            Ok(quota) => quota.limit().saturating_sub(quota.remaining()),
-            Err(_) => limit.max(),
-        })
+        Ok(
+            match rate_limit::check(&Self::throttle_key(request), Self::limit()).await? {
+                Ok(quota) => quota.limit().saturating_sub(quota.remaining()),
+                Err(too_many_attempts) => too_many_attempts.limit(),
+            },
+        )
     }
 
     /// Whether the user has made too many failed attempts: `tooManyAttempts()`.
