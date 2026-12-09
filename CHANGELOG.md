@@ -4,6 +4,13 @@ All notable changes to this package are documented here. The format follows [Kee
 
 ## Unreleased
 
+## 0.4.0 — 2026-12-09
+
+### Changed
+
+- Requires laravel-rust 0.3 (unified database API without sqlx; migrations take `laravel::db::Transaction`) and laravel-passkey 0.3. Applications on laravel-rust 0.2 keep using 0.3.x. Thanks @MElkmeshi, #8.
+- With laravel-rust 0.3, a form posted with a missing or expired CSRF token gets `403` (`TokenMismatch`, header `X-CSRF-Error: token-mismatch`) instead of `419`; this comes from the framework's `PreventRequestForgery`, Fortify's routes are unchanged.
+
 ## 0.3.0 — 2026-12-04
 
 ### Changed

@@ -1,6 +1,6 @@
 [package]
 name = "laravel-fortify"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 rust-version = "1.99"
 license = "MIT"
@@ -21,9 +21,9 @@ postgres = ["laravel-rust/database-postgres"]
 mysql = ["laravel-rust/database-mysql"]
 
 [dependencies]
-laravel-rust = { version = ">=0.3, <1", default-features = false, features = ["database"] }
+laravel-rust = { version = "0.3", default-features = false, features = ["database"] }
 hex = "0.4"
-laravel-passkey = ">=0.2, <1"
+laravel-passkey = "0.3"
 md-5 = "0.11"
 qrcode = { version = "0.15", default-features = false }
 serde = { version = "1", features = ["derive"] }
@@ -32,7 +32,7 @@ subtle = "2"
 totp-rs = { version = "6", default-features = false, features = ["alloc"] }
 
 [dev-dependencies]
-laravel-rust = { version = ">=0.3, <1", default-features = false, features = ["database", "database-sqlite", "minijinja"] }
+laravel-rust = { version = "0.3", default-features = false, features = ["database", "database-sqlite", "minijinja"] }
 
 [package.metadata.docs.rs]
 features = ["sqlite"]
