@@ -4,6 +4,10 @@ All notable changes to this package are documented here. The format follows [Kee
 
 ## Unreleased
 
+## 0.5.0 — 2026-12-10
+
+- Requires laravel-passkey 0.4: passkey users may have any integer key that fits `passkeys.user_id` (`u64`, `u32`…), and `PasskeysServiceProvider::throttle_middleware` sets the passkey routes' throttle. `PasskeyAuthenticatable`, re-exported here, no longer requires `i64` keys.
+
 ## 0.4.0 — 2026-12-09
 
 ### Changed

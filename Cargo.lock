@@ -2094,7 +2094,7 @@ dependencies = [
 
 [[package]]
 name = "laravel-fortify"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "hex",
  "laravel-passkey",
@@ -2109,9 +2109,9 @@ dependencies = [
 
 [[package]]
 name = "laravel-passkey"
-version = "0.3.0"
+version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "31c8f055eefd6fe65e38be2db964a687285cbecf1c155957ee55d66c9b7a0bce"
+checksum = "08bf0f503cd24eb3d459d41801a903530f18c2604dfbc3050172c2c95f71f3ad"
 dependencies = [
  "base64 0.23.1",
  "hex",

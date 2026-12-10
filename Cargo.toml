@@ -1,6 +1,6 @@
 [package]
 name = "laravel-fortify"
-version = "0.4.0"
+version = "0.5.0"
 edition = "2024"
 rust-version = "1.99"
 license = "MIT"
@@ -23,7 +23,7 @@ mysql = ["laravel-rust/database-mysql"]
 [dependencies]
 laravel-rust = { version = "0.3", default-features = false, features = ["database"] }
 hex = "0.4"
-laravel-passkey = "0.3"
+laravel-passkey = "0.4"
 md-5 = "0.11"
 qrcode = { version = "0.15", default-features = false }
 serde = { version = "1", features = ["derive"] }
