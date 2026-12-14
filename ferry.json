@@ -1,0 +1,9 @@
+{
+  "ports": "laravel/fortify",
+  "parity": "partial",
+  "missing": [
+    "Custom authentication guard and password broker (only web and users)",
+    "Translated messages",
+    "Sending the verification email when the profile update changes the email"
+  ]
+}
