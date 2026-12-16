@@ -128,15 +128,18 @@ impl Password {
 
 impl ValidationRule for Password {
     async fn validate(&self, field: &Field<'_>) -> Result<(), RuleError> {
-        use laravel::validation::InputValue;
-
         // PHP's `is_scalar($value) ? (string) $value : ''`.
-        let value = match field.value {
-            Some(InputValue::String(text)) => text.clone(),
-            Some(InputValue::Number(number)) => number.to_string(),
-            Some(InputValue::Bool(true)) => "1".to_owned(),
-            _ => String::new(),
-        };
+        let value = field.value.map_or_else(String::new, |value| {
+            if let Some(text) = value.as_str() {
+                text.to_owned()
+            } else if let Some(number) = value.as_number() {
+                number.to_string()
+            } else if value.as_bool() == Some(true) {
+                "1".to_owned()
+            } else {
+                String::new()
+            }
+        });
         if self.passes(&value) {
             Ok(())
         } else {
