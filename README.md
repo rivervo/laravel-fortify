@@ -197,7 +197,7 @@ FortifyServiceProvider::<User>::new()
 
 ## Events
 
-`laravel_fortify::events`: `TwoFactorAuthenticationChallenged`, `…Confirmed`, `…Disabled`, `…Enabled`, `…Failed`, `ValidTwoFactorAuthenticationCodeProvided`, `RecoveryCodesGenerated`, `RecoveryCodeReplaced`, `PasswordUpdatedViaController`, plus Laravel's `Registered`, `PasswordReset`, `Verified`, `Failed` and `Lockout`, which Laravel Rust doesn't have. They're generic over the user: `Event<TwoFactorAuthenticationEnabled<User>>`.
+`laravel_fortify::events`: `TwoFactorAuthenticationChallenged`, `…Confirmed`, `…Disabled`, `…Enabled`, `…Failed`, `ValidTwoFactorAuthenticationCodeProvided`, `RecoveryCodesGenerated`, `RecoveryCodeReplaced`, `PasswordUpdatedViaController`, plus Fortify's own copies of Laravel's `Registered`, `PasswordReset`, `Verified`, `Failed` and `Lockout`. laravel-rust 0.4 added framework versions of some of these in `laravel::auth::events` (`Registered`, `PasswordReset`, `EmailVerified`, `LoginFailed`, `LoginThrottled`); this crate still dispatches its own copies and not those. Logging in and out through Fortify does fire the session guard's own `LoggedIn`, `UserAuthenticated`, `CredentialsValidated` and `LoggedOut`, as PHP's guard fires `Login`, `Authenticated`, `Validated` and `Logout`. They're generic over the user: `Event<TwoFactorAuthenticationEnabled<User>>`.
 
 Run this crate's tests with `cargo test` (SQLite, in memory).
 

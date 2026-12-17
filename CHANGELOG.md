@@ -2,9 +2,14 @@
 
 All notable changes to this package are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.6.0 — 2026-12-17
 
-- Supports laravel-rust 0.4: the requirement is now `>=0.3, <1`, and the `laravel-passkey` requirement is `>=0.4, <1`. Applications on laravel-rust 0.3 keep working.
+### Changed
+
+- Requires laravel-rust 0.4 (`laravel-rust = "0.4"`) and laravel-passkey 0.5. Applications on laravel-rust 0.3 keep using 0.5.x. The `password` rule reads its input through `InputValue`'s accessors, as laravel-rust 0.4's input type needs. Thanks @MElkmeshi, #9.
+- Remember me: Fortify still logs users in with `remember` through Laravel's session guard (the login form, the two-factor challenge and passkey login). In laravel-rust 0.4 that guard writes the cookie's expiry into the encrypted remember cookie and rejects expired ones, so remember cookies issued before the upgrade stop working and users who chose "remember me" sign in again once their session expires. The lifetime (400 days by default) is set with `AuthConfig::remember_for`. Resetting a password still gives the user a new remember token, which signs out their other remembered devices. See the [laravel-rust upgrade guide](https://github.com/laravel/rust-framework/blob/v0.4.0/docs/upgrade.md).
+- Events: with laravel-rust 0.4, logging in and out through Fortify also fires the session guard's `laravel::auth::events::LoggedIn`, `UserAuthenticated`, `CredentialsValidated` and `LoggedOut`. Fortify's own `events::Registered`, `PasswordReset`, `Verified`, `Failed` and `Lockout` are unchanged; the framework's `Registered`, `PasswordReset`, `EmailVerified`, `LoginFailed` and `LoginThrottled` are not dispatched by this crate.
+- A ULID `username` column shows in lowercase in the two-factor QR code's label, as laravel-rust 0.4 formats ULIDs.
 
 ## 0.5.0 — 2026-12-10
 
