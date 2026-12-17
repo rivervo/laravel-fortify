@@ -1,8 +1,8 @@
 mod common;
 
 use common::create_user;
+use laravel::auth::events::{LoginFailed, LoginThrottled};
 use laravel::testing::prelude::*;
-use laravel_fortify::events::{Failed, Lockout};
 
 #[laravel::test(app = common::create)]
 async fn the_login_view_is_returned(app: Application) {
@@ -49,7 +49,7 @@ async fn json_logins_say_whether_two_factor_is_needed(app: Application) -> larav
 #[laravel::test(app = common::create)]
 async fn validation_exception_returned_on_failure(app: Application) -> laravel::Result<()> {
     create_user("taylor@laravel.com").await?;
-    let events = laravel::event::fake().only::<Failed<common::User>>();
+    let events = laravel::event::fake().only::<LoginFailed<common::User>>();
 
     app.post("/login")
         .json(serde_json::json!({ "email": "taylor@laravel.com", "password": "wrong" }))
@@ -57,7 +57,10 @@ async fn validation_exception_returned_on_failure(app: Application) -> laravel::
         .assert_status(422)
         .assert_json_path("errors.email.0", "These credentials do not match our records.");
 
-    events.assert_dispatched::<Failed<common::User>>();
+    events.assert_dispatched_times::<LoginFailed<common::User>>(1);
+    events.assert_dispatched_where::<LoginFailed<common::User>>(|event| {
+        event.login == "taylor@laravel.com" && event.user.is_none()
+    });
 
     Ok(())
 }
@@ -75,7 +78,7 @@ async fn the_login_fields_are_required(app: Application) {
 #[laravel::test(app = common::create)]
 async fn login_attempts_are_throttled(app: Application) -> laravel::Result<()> {
     create_user("taylor@laravel.com").await?;
-    let events = laravel::event::fake().only::<Lockout>();
+    let events = laravel::event::fake().only::<LoginThrottled>();
 
     for _ in 0..5 {
         app.post("/login")
@@ -95,7 +98,12 @@ async fn login_attempts_are_throttled(app: Application) -> laravel::Result<()> {
             .is_some_and(|message| message.starts_with("Too many login attempts."))
     );
 
-    events.assert_dispatched::<Lockout>();
+    events.assert_dispatched_times::<LoginThrottled>(1);
+    events.assert_dispatched_where::<LoginThrottled>(|event| {
+        event.login == "taylor@laravel.com"
+            && event.retry_after > std::time::Duration::ZERO
+            && event.retry_after <= std::time::Duration::from_secs(60)
+    });
 
     Ok(())
 }
@@ -139,6 +147,32 @@ async fn usernames_are_lowercased_when_configured(app: Application) -> laravel::
         .await
         .assert_redirect_to("/home")
         .assert_authenticated_as(&user);
+
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+#[allow(
+    deprecated,
+    reason = "Fortify's own copies are still dispatched until they are removed"
+)]
+async fn the_deprecated_login_events_are_still_dispatched(app: Application) -> laravel::Result<()> {
+    use laravel_fortify::events::{Failed, Lockout};
+
+    create_user("taylor@laravel.com").await?;
+    let events = laravel::event::fake().only::<Failed<common::User>>().only::<Lockout>();
+
+    for _ in 0..6 {
+        app.post("/login")
+            .json(serde_json::json!({ "email": "taylor@laravel.com", "password": "wrong" }))
+            .await;
+    }
+
+    events.assert_dispatched_times::<Failed<common::User>>(5);
+    events.assert_dispatched_where::<Failed<common::User>>(|event| {
+        event.credentials.username.as_deref() == Some("taylor@laravel.com")
+    });
+    events.assert_dispatched_times::<Lockout>(1);
 
     Ok(())
 }

@@ -5,8 +5,10 @@
 //! `app(EnableTwoFactorAuthentication::class)($user)`.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use laravel::auth::Auth;
+use laravel::auth::events::{LoginFailed, LoginThrottled};
 use laravel::db::Values;
 use laravel::hash::Password;
 use laravel::http::{IntoResponse, Json, Redirect, Request, Response};
@@ -17,9 +19,14 @@ use serde_json::json;
 
 use crate::config;
 use crate::contracts::BoxFuture;
+#[allow(
+    deprecated,
+    reason = "Fortify still dispatches its deprecated copies of the framework's events"
+)]
+use crate::events::{Credentials, Failed, Lockout, PasswordReset};
 use crate::events::{
-    Credentials, Failed, Lockout, PasswordReset, RecoveryCodesGenerated, TwoFactorAuthenticationChallenged,
-    TwoFactorAuthenticationConfirmed, TwoFactorAuthenticationDisabled, TwoFactorAuthenticationEnabled,
+    RecoveryCodesGenerated, TwoFactorAuthenticationChallenged, TwoFactorAuthenticationConfirmed,
+    TwoFactorAuthenticationDisabled, TwoFactorAuthenticationEnabled,
 };
 use crate::fortify::Fortify;
 use crate::hooks::{Hooks, LoginNext, LoginRequest, LoginStep};
@@ -49,14 +56,18 @@ impl<U: TwoFactorAuthenticatable> LoginStep<U> for EnsureLoginIsNotThrottled {
                 return next.run(request).await;
             }
 
-            Lockout {
-                username: request.input(&config::current().username),
-                ip: request.request.ip(),
-            }
-            .dispatch()
-            .await?;
-
+            let username = request.input(&config::current().username);
+            let ip = request.request.ip();
             let seconds = LoginRateLimiter::available_in(&request.request).await?;
+
+            laravel::event::dispatch(LoginThrottled {
+                login: username.clone().unwrap_or_default(),
+                ip,
+                retry_after: Duration::from_secs(seconds).into(),
+            })
+            .await?;
+            #[allow(deprecated, reason = "dispatched until applications move to `LoginThrottled`")]
+            Lockout { username, ip }.dispatch().await?;
 
             crate::http::responses::respond(
                 &request.state,
@@ -192,7 +203,7 @@ pub(crate) fn pipeline<U: TwoFactorAuthenticatable>(hooks: &Hooks<U>, request: &
 
 /// The user whose credentials the request gives, from the `authenticate_using` callback or the
 /// session guard: `validateCredentials()`. A failure counts against the rate limiter, dispatches
-/// [`Failed`], and puts Laravel's `auth.failed` message on the username field.
+/// [`LoginFailed`], and puts Laravel's `auth.failed` message on the username field.
 async fn validate_credentials<U: TwoFactorAuthenticatable>(request: &LoginRequest<U>) -> laravel::Result<U> {
     let config = config::current();
 
@@ -212,8 +223,9 @@ async fn validate_credentials<U: TwoFactorAuthenticatable>(request: &LoginReques
     }
 }
 
-/// Counts the failed attempt, dispatches [`Failed`], and returns the validation error:
-/// `fireFailedEvent()` and `throwFailedAuthenticationException()`.
+/// Counts the failed attempt, dispatches [`LoginFailed`] (Laravel's `Failed`) and the deprecated
+/// [`Failed`], and returns the validation error: `fireFailedEvent()` and
+/// `throwFailedAuthenticationException()`.
 async fn failed<U: TwoFactorAuthenticatable>(request: &LoginRequest<U>, user: Option<U>) -> laravel::Error {
     let config = config::current();
 
@@ -221,12 +233,22 @@ async fn failed<U: TwoFactorAuthenticatable>(request: &LoginRequest<U>, user: Op
         return error;
     }
 
+    let username = request.input(&config.username);
+    let event = LoginFailed {
+        user: user.clone(),
+        login: username.clone().unwrap_or_default(),
+    };
+    if let Err(error) = laravel::event::dispatch(event).await {
+        return error;
+    }
+
+    #[allow(deprecated, reason = "dispatched until applications move to `LoginFailed`")]
     let event = Failed {
         guard: config.guard.clone(),
         user,
         credentials: Credentials {
             field: config.username.clone(),
-            username: request.input(&config.username),
+            username,
             password: Password::from(request.input("password").unwrap_or_default()),
         },
     };
@@ -405,7 +427,8 @@ pub(crate) async fn confirm_password<U: TwoFactorAuthenticatable>(
     }
 }
 
-/// Gives the user a new remember token and dispatches [`PasswordReset`]: `CompletePasswordReset`.
+/// Gives the user a new remember token and dispatches [`laravel::auth::events::PasswordReset`]
+/// (and the deprecated [`PasswordReset`]): `CompletePasswordReset`.
 ///
 /// # Errors
 ///
@@ -413,6 +436,11 @@ pub(crate) async fn confirm_password<U: TwoFactorAuthenticatable>(
 pub async fn complete_password_reset<U: TwoFactorAuthenticatable>(user: &mut U) -> laravel::Result<()> {
     store::save(user, Values::new().set("remember_token", laravel::str::random(60))).await?;
 
+    laravel::event::dispatch(laravel::auth::events::PasswordReset { user: user.clone() }).await?;
+    #[allow(
+        deprecated,
+        reason = "dispatched until applications move to the framework's `PasswordReset`"
+    )]
     PasswordReset { user: user.clone() }.dispatch().await
 }
 

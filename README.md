@@ -197,7 +197,36 @@ FortifyServiceProvider::<User>::new()
 
 ## Events
 
-`laravel_fortify::events`: `TwoFactorAuthenticationChallenged`, `…Confirmed`, `…Disabled`, `…Enabled`, `…Failed`, `ValidTwoFactorAuthenticationCodeProvided`, `RecoveryCodesGenerated`, `RecoveryCodeReplaced`, `PasswordUpdatedViaController`, plus Fortify's own copies of Laravel's `Registered`, `PasswordReset`, `Verified`, `Failed` and `Lockout`. laravel-rust 0.4 added framework versions of some of these in `laravel::auth::events` (`Registered`, `PasswordReset`, `EmailVerified`, `LoginFailed`, `LoginThrottled`); this crate still dispatches its own copies and not those. Logging in and out through Fortify does fire the session guard's own `LoggedIn`, `UserAuthenticated`, `CredentialsValidated` and `LoggedOut`, as PHP's guard fires `Login`, `Authenticated`, `Validated` and `Logout`. They're generic over the user: `Event<TwoFactorAuthenticationEnabled<User>>`.
+Fortify's own events are in `laravel_fortify::events`: `TwoFactorAuthenticationChallenged`, `…Confirmed`, `…Disabled`, `…Enabled`, `…Failed`, `ValidTwoFactorAuthenticationCodeProvided`, `RecoveryCodesGenerated`, `RecoveryCodeReplaced` and `PasswordUpdatedViaController`. They're generic over the user: `Event<TwoFactorAuthenticationEnabled<User>>`.
+
+Where PHP Fortify fires Laravel's authentication events, this crate fires Laravel Rust's, from `laravel::auth::events`:
+
+| PHP Fortify fires | This crate fires | When | Payload |
+|---|---|---|---|
+| `Registered` | `Registered<U>` | `POST /register` created the user | `user` |
+| `PasswordReset` | `PasswordReset<U>` | `POST /reset-password` reset the password | `user` |
+| `Verified` | `EmailVerified<U>` | the verification link verified an unverified address (fired by Laravel Rust's `EmailVerification::verify`) | `user` |
+| `Failed` | `LoginFailed<U>` | the login pipeline rejected the credentials | `user` (`None`, see below), `login` |
+| `Lockout` | `LoginThrottled` | the login pipeline refused a throttled client | `login`, `ip`, `retry_after` |
+
+```rust
+use laravel::auth::events::{LoginFailed, Registered};
+use laravel::event::{Event, listener};
+
+#[listener]
+pub async fn welcome(event: Event<Registered<User>>) {
+    tracing::info!(email = %event.user.email, "registered");
+}
+
+#[listener]
+pub async fn failed_login(event: Event<LoginFailed<User>>) {
+    tracing::warn!(login = %event.login, "login failed");
+}
+```
+
+Logging in and out through Fortify also fires the session guard's own `LoggedIn`, `UserAuthenticated`, `CredentialsValidated` and `LoggedOut`, as PHP's guard fires `Login`, `Authenticated`, `Validated` and `Logout`.
+
+Fortify's former copies, `laravel_fortify::events::Registered`, `PasswordReset`, `Verified`, `Failed` and `Lockout`, are deprecated since 0.7.0 and still dispatched right after the framework's event, so existing listeners keep working; move them to the events above (see the [changelog](CHANGELOG.md#070--2026-12-17)).
 
 Run this crate's tests with `cargo test` (SQLite, in memory).
 
@@ -235,7 +264,7 @@ With `Feature::Passkeys` on (it is by default), Fortify registers the passkey ro
 - **Rate limiting** uses Laravel Rust's token bucket: after 5 failures a client regains one attempt every 12 seconds, not all at the end of the minute. A named limiter's name is its bucket.
 - **Password reset.** Reset tokens are Laravel Rust's (cache-stored); Fortify deletes the token after a reset or a password update. With `views = false`, reset links go to your page marked `#[laravel::auth::page(reset_password)]` and a throttled request reports "sent".
 - **Password update** logs the current session in again with the new hash, because Laravel Rust logs out sessions whose password changed.
-- **`Failed` event** after a wrong password carries `user: None` (Laravel Rust's guard doesn't say whether the user existed). `Lockout` holds the username and IP instead of the request.
+- **`LoginFailed` event** (PHP: `Failed`) after a wrong password carries `user: None` (Laravel Rust's `Auth::validate` doesn't say whether the user existed), and holds the login but not the guard name or the password. **`LoginThrottled`** (PHP: `Lockout`) holds the login, the IP and the wait instead of the request.
 - **`password.confirm`** is `laravel_fortify::RequirePassword`, since Laravel Rust has no such middleware. Messages are Laravel's English strings (no localization).
 - **QR SVG** has the same size and colours as bacon-qr-code's, but not byte-identical markup.
 - **Passkeys** need `FortifyServiceProvider::passkeys(..)`, since the user type must implement `PasskeyAuthenticatable`; without it, `Feature::Passkeys` registers nothing. Fortify copies `fortify.passkeys` into laravel-passkey's `PasskeysConfig` when providers load their configuration, before `with_config` runs: change passkey settings on `laravel_passkey::PasskeysConfig` there (the boot fails when `fortify.passkeys` was changed afterwards, instead of silently using the old values).

@@ -2,6 +2,25 @@
 
 All notable changes to this package are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.7.0 — 2026-12-17
+
+### Changed
+
+- Events: Fortify now fires laravel-rust 0.4's authentication events from `laravel::auth::events`, where PHP Fortify fires Laravel's `Illuminate\Auth\Events`. Fortify's own copies are deprecated; they are still dispatched, right after the framework's event, so listeners keep working until they move. To move a listener, change its event type:
+
+  | Listener for (deprecated) | Listen for instead | Payload changes |
+  |---|---|---|
+  | `laravel_fortify::events::Registered<U>` | `laravel::auth::events::Registered<U>` | none: `user` |
+  | `laravel_fortify::events::PasswordReset<U>` | `laravel::auth::events::PasswordReset<U>` | none: `user` |
+  | `laravel_fortify::events::Verified<U>` | `laravel::auth::events::EmailVerified<U>` | none: `user` |
+  | `laravel_fortify::events::Failed<U>` | `laravel::auth::events::LoginFailed<U>` | `credentials.username` → `login` (a `String`, empty when the request had no username); `user` unchanged (`None` after a wrong password, as before); no `guard`, no `credentials.password` |
+  | `laravel_fortify::events::Lockout` | `laravel::auth::events::LoginThrottled` | `username` → `login` (a `String`, empty when missing); `ip` unchanged; new `retry_after` (how long the client must wait) |
+
+  For example, `events.listen(|event: Event<laravel_fortify::events::Failed<User>>| …)` becomes `events.listen(|event: Event<laravel::auth::events::LoginFailed<User>>| …)`, reading `event.login` instead of `event.credentials.username`. Tests that fake these events change the same way: `event::fake().only::<laravel::auth::events::Registered<User>>()`.
+- Don't listen for both a deprecated event and its replacement: both are dispatched, so the listener would run twice.
+- `EmailVerified` was already dispatched in 0.6.0, by laravel-rust's `EmailVerification::verify` (the 0.6.0 notes said it wasn't); Fortify doesn't dispatch it a second time. `Registered`, `PasswordReset`, `LoginFailed` and `LoginThrottled` are new: Fortify didn't fire them before.
+- `laravel_fortify::events::Credentials` is deprecated with `Failed`.
+
 ## 0.6.0 — 2026-12-17
 
 ### Changed

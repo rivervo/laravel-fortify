@@ -1,11 +1,12 @@
 mod common;
 
 use common::{create_user, find};
+use laravel::auth::events::{EmailVerified, PasswordReset, Registered};
 use laravel::auth::{ResetPasswordEmail, VerificationEmail};
 use laravel::hash;
 use laravel::mail;
 use laravel::testing::prelude::*;
-use laravel_fortify::events::{PasswordReset, PasswordUpdatedViaController, Registered};
+use laravel_fortify::events::PasswordUpdatedViaController;
 
 #[laravel::test(app = common::create)]
 async fn users_can_register(app: Application) -> laravel::Result<()> {
@@ -25,7 +26,8 @@ async fn users_can_register(app: Application) -> laravel::Result<()> {
         .await;
     response.assert_redirect_to("/home").assert_authenticated();
 
-    events.assert_dispatched::<Registered<common::User>>();
+    events.assert_dispatched_times::<Registered<common::User>>(1);
+    events.assert_dispatched_where::<Registered<common::User>>(|event| event.user.email == "taylor@laravel.com");
     assert_eq!(mail.queued::<VerificationEmail>().len(), 1);
 
     app.post("/register")
@@ -98,7 +100,8 @@ async fn reset_links_are_sent_and_passwords_reset(app: Application) -> laravel::
         updated.remember_token.as_ref().map(|token| token.as_str().to_owned()),
         None
     );
-    events.assert_dispatched::<PasswordReset<common::User>>();
+    events.assert_dispatched_times::<PasswordReset<common::User>>(1);
+    events.assert_dispatched_where::<PasswordReset<common::User>>(|event| event.user.id == user.id);
 
     // The token works once...
     app.post("/reset-password")
@@ -198,6 +201,7 @@ async fn passwords_can_be_confirmed(app: Application) -> laravel::Result<()> {
 #[laravel::test(app = common::create)]
 async fn emails_can_be_verified(app: Application) -> laravel::Result<()> {
     let mail = mail::fake();
+    let events = laravel::event::fake().only::<EmailVerified<common::User>>();
     let mut user = create_user("taylor@laravel.com").await?;
     laravel::model::update!(user {
         email_verified_at: None
@@ -225,6 +229,10 @@ async fn emails_can_be_verified(app: Application) -> laravel::Result<()> {
         .assert_redirect_to("/home?verified=1");
 
     assert!(find(user.id).await?.email_verified_at.is_some());
+    events.assert_dispatched_times::<EmailVerified<common::User>>(1);
+    events.assert_dispatched_where::<EmailVerified<common::User>>(|event| {
+        event.user.id == user.id && event.user.email_verified_at.is_some()
+    });
 
     let verified = find(user.id).await?;
     app.get("/email/verify")
@@ -236,6 +244,55 @@ async fn emails_can_be_verified(app: Application) -> laravel::Result<()> {
         .json(serde_json::json!({}))
         .await
         .assert_status(204);
+
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+#[allow(
+    deprecated,
+    reason = "Fortify's own copies are still dispatched until they are removed"
+)]
+async fn the_deprecated_registration_events_are_still_dispatched(app: Application) -> laravel::Result<()> {
+    use laravel_fortify::events::{Registered as FortifyRegistered, Verified};
+
+    let mail = mail::fake();
+    let events = laravel::event::fake()
+        .only::<FortifyRegistered<common::User>>()
+        .only::<Verified<common::User>>();
+
+    app.post("/register")
+        .form([
+            ("name", "Taylor Otwell"),
+            ("email", "taylor@laravel.com"),
+            ("password", "password"),
+            ("password_confirmation", "password"),
+        ])
+        .await
+        .assert_redirect_to("/home");
+    events.assert_dispatched_times::<FortifyRegistered<common::User>>(1);
+
+    let mut user = create_user("dries@laravel.com").await?;
+    laravel::model::update!(user {
+        email_verified_at: None
+    })
+    .await?;
+    app.post("/email/verification-notification")
+        .acting_as(&user)
+        .json(serde_json::json!({}))
+        .await
+        .assert_status(202);
+    let url = mail
+        .queued::<VerificationEmail>()
+        .into_iter()
+        .map(|email| email.mailable().url.clone())
+        .find(|url| url.contains(&format!("/email/verify/{}/", user.id)))
+        .expect("a verification link for the second user");
+    app.get(url.as_str())
+        .acting_as(&user)
+        .await
+        .assert_redirect_to("/home?verified=1");
+    events.assert_dispatched_times::<Verified<common::User>>(1);
 
     Ok(())
 }

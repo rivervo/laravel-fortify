@@ -558,6 +558,10 @@ pub mod registered_user {
     use super::respond;
     use crate::config;
     use crate::errors::fail;
+    #[allow(
+        deprecated,
+        reason = "dispatched until applications move to the framework's `Registered`"
+    )]
     use crate::events::Registered;
     use crate::hooks::{Hooks, VerificationSender};
     use crate::input;
@@ -574,7 +578,7 @@ pub mod registered_user {
     }
 
     /// `POST /register`: creates the user with the application's action, dispatches
-    /// [`Registered`], and logs the user in (`store`). The `register.store` route.
+    /// [`laravel::auth::events::Registered`] (and the deprecated [`Registered`]), and logs the user in (`store`). The `register.store` route.
     ///
     /// When the user type verifies emails, the new user is sent a verification link, as Laravel's
     /// `SendEmailVerificationNotification` listener does for `Registered`.
@@ -600,6 +604,11 @@ pub mod registered_user {
         })?;
         let user = creator.create(&request).await?;
 
+        laravel::event::dispatch(laravel::auth::events::Registered { user: user.clone() }).await?;
+        #[allow(
+            deprecated,
+            reason = "dispatched until applications move to the framework's `Registered`"
+        )]
         Registered { user: user.clone() }.dispatch().await?;
         if let Some(send) = verification.0 {
             send(user.clone()).await?;
@@ -861,6 +870,10 @@ pub mod verification {
 
     use super::respond;
     use super::responses::{empty, redirect_as_intended};
+    #[allow(
+        deprecated,
+        reason = "dispatched until applications move to the framework's `EmailVerified`"
+    )]
     use crate::events::Verified;
     use crate::state::{ResponseKind, State, ViewKind};
     use crate::two_factor::TwoFactorAuthenticatable;
@@ -896,9 +909,12 @@ pub mod verification {
         request: Request,
     ) -> laravel::Result<Response> {
         let was_verified = user.has_verified_email();
+        // Laravel Rust's `verify` dispatches `laravel::auth::events::EmailVerified` when it marks
+        // the address verified, as PHP Fortify fires `Verified`.
         let user = verification.verify().await?;
 
         if !was_verified {
+            #[allow(deprecated, reason = "dispatched until applications move to `EmailVerified`")]
             Verified { user }.dispatch().await?;
         }
 
