@@ -7,8 +7,8 @@ use laravel::str::Str;
 use crate::config;
 use crate::input;
 
-/// Throttles failed logins: five a minute for each username and IP address:
-/// `Laravel\Fortify\LoginRateLimiter`.
+/// Throttles failed logins: five a minute for each username and IP address (an IPv6 client's `/64`
+/// network, as laravel-rust's own login throttling counts it): `Laravel\Fortify\LoginRateLimiter`.
 ///
 /// Laravel Rust's rate limiter is a token bucket, so after the fifth failure the client regains one
 /// attempt every twelve seconds instead of all five at the end of the minute.
@@ -79,11 +79,11 @@ impl LoginRateLimiter {
     }
 
     /// The key of the request's attempts: its lowercased, transliterated username, a `|`, and its
-    /// IP address: `throttleKey()`. Use it for a `login` rate limiter of your own, as Fortify's
-    /// published service provider does.
+    /// IP address, or an IPv6 client's `/64` network: `throttleKey()`. Use it for a `login` rate
+    /// limiter of your own, as Fortify's published service provider does.
     pub fn throttle_key(request: &Request) -> String {
         let username = input::string(request, &config::current().username).unwrap_or_default();
 
-        format!("{}|{}", username.to_lowercase(), request.ip()).ascii()
+        format!("{}|{}", username.to_lowercase(), request.ip_network()).ascii()
     }
 }

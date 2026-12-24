@@ -76,6 +76,32 @@ async fn the_login_fields_are_required(app: Application) {
 }
 
 #[laravel::test(app = common::create)]
+async fn login_attempts_from_one_ipv6_network_are_throttled_together(app: Application) -> laravel::Result<()> {
+    create_user("taylor@laravel.com").await?;
+
+    for host in 1..=5_u16 {
+        app.post("/login")
+            .with_ip(std::net::Ipv6Addr::new(0x2001, 0xdb8, 0, 0, 0, 0, 0, host))
+            .json(serde_json::json!({ "email": "taylor@laravel.com", "password": "wrong" }))
+            .await
+            .assert_status(422);
+    }
+
+    app.post("/login")
+        .with_ip(std::net::Ipv6Addr::new(0x2001, 0xdb8, 0, 0, 0xffff, 0, 0, 6))
+        .json(serde_json::json!({ "email": "taylor@laravel.com", "password": "secret" }))
+        .await
+        .assert_status(429);
+    app.post("/login")
+        .with_ip(std::net::Ipv6Addr::new(0x2001, 0xdb8, 0, 1, 0, 0, 0, 1))
+        .json(serde_json::json!({ "email": "taylor@laravel.com", "password": "secret" }))
+        .await
+        .assert_ok()
+        .assert_json_path("two_factor", false);
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
 async fn login_attempts_are_throttled(app: Application) -> laravel::Result<()> {
     create_user("taylor@laravel.com").await?;
     let events = laravel::event::fake().only::<LoginThrottled>();

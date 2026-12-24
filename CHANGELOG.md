@@ -2,6 +2,14 @@
 
 All notable changes to this package are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.8.0 — 2026-12-24
+
+### Changed
+
+- Requires laravel-rust 0.5 and laravel-passkey 0.6 (`laravel-rust = "0.5"`, `laravel-passkey = "0.6"`). Applications on laravel-rust 0.4 keep using 0.7.x. Applications follow the [laravel-rust upgrade guide](https://github.com/laravel/rust-framework/blob/v0.5.0/docs/upgrade.md).
+- Login throttling counts an IPv6 client's `/64` network together, as laravel-rust 0.5's own login throttling and guest rate limits do: `LoginRateLimiter::throttle_key` uses `request.ip_network()` (an IPv4 address is unchanged), and so does the `passkeys` limiter in the service provider stub (a copy you published earlier keeps the exact address until you change it). PHP Fortify keys by the exact address. `LoginThrottled` and `Lockout` still carry the exact address.
+- Dependency updates in the lockfile, including tokio 1.55.0 and libc 0.2.192.
+
 ## 0.7.0 — 2026-12-17
 
 ### Changed

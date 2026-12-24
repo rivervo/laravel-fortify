@@ -33,7 +33,7 @@ pub fn provider() -> FortifyServiceProvider<User> {
                 .ok()
                 .map(|session| session.id().to_owned())
                 .unwrap_or_default();
-            let ip = request.ip();
-            Throttle::per_minute(10).by(format!("{}|{ip}", credential.unwrap_or(session)))
+            let network = request.ip_network();
+            Throttle::per_minute(10).by(format!("{}|{network}", credential.unwrap_or(session)))
         })
 }
