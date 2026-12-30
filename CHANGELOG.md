@@ -2,6 +2,16 @@
 
 All notable changes to this package are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.9.0 — 2026-12-30
+
+### Changed
+
+- Requires laravel-rust 0.7 and laravel-passkey 0.7 (`laravel-rust = "0.7"`, `laravel-passkey = "0.7"`), skipping 0.6. The crate needed no code changes. Applications on laravel-rust 0.5 keep using 0.8.x. Applications follow the [laravel-rust upgrade guide](https://github.com/laravel/rust-framework/blob/v0.7.0/docs/upgrade.md), through its 0.6 section.
+- Login throttling: laravel-rust 0.6's `Auth::validate`, which the login uses to check the password, now allows five attempts a minute for each login and network itself. Without a `fortify.limiters.login` limiter it counts the same attempts as `LoginRateLimiter` and Fortify's lockout still answers first, so nothing changes. With a `login` limiter that allows more than five failures a minute for one username and network, Laravel's limit now stops the sixth with its own `429` on the username field. The README's "Differences from Fortify" says so.
+- Password confirmation: laravel-rust 0.6 has its own `RequirePassword` middleware. It shares the session key `auth.password_confirmed_at` with Fortify's `RequirePassword`, but not its format, so neither sees a confirmation made through the other; Fortify's routes keep using Fortify's. The README says so.
+- The test user and Fortify's two-factor columns (`two_factor_secret`, `two_factor_recovery_codes`, `two_factor_confirmed_at`) don't use laravel-rust 0.6's `two_factor` field, so `#[derive(Authenticatable)]` doesn't take them for its own two-factor authentication.
+- Dependency updates in the lockfile, including tokio 1.55.1, reqwest 0.13.6 and thiserror 2.0.27.
+
 ## 0.8.0 — 2026-12-24
 
 ### Changed
